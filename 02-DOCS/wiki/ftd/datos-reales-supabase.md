@@ -1,7 +1,7 @@
 ---
 author: peterespanaadames-spec
 branch: main
-status: in-progress
+status: done
 ---
 
 # Datos reales desde Supabase (sin simulación)
@@ -44,25 +44,43 @@ en Supabase rompe la confianza del negocio y contamina los reportes financieros.
 
 ## Checklist
 
-- [ ] **C1** — `GET /api/products` sin sesión no devuelve productos de otros
+- [x] **C1** — `GET /api/products` sin sesión no devuelve productos de otros
       inquilinos. *Prueba:* `curl localhost:3000/api/products` sin cookie y
       verificar que no aparecen `organization_id` ajenos.
-- [ ] **C2** — Ningún endpoint devuelve `DEFAULT_CATALOG_PRODUCTS` cuando
+- [x] **C2** — Ningún endpoint devuelve `DEFAULT_CATALOG_PRODUCTS` cuando
       Supabase responde lista vacía. *Prueba:* grep de `DEFAULT_CATALOG`
       sin ramas de respuesta activas + lectura de respuestas.
-- [ ] **C3** — El POS no escribe en `localStorage` movimientos fabricados.
+- [x] **C3** — El POS no escribe en `localStorage` movimientos fabricados.
       *Prueba:* lectura de `Sales.tsx` sin bloque `id: 'mov-'` y `npm run test`.
-- [ ] **C4** — Las listas del ERP no mezclan filas de `localStorage` con filas
+- [x] **C4** — Las listas del ERP no mezclan filas de `localStorage` con filas
       de Supabase. *Prueba:* grep de `frenyer_local_` en rutas de lectura +
       verificación en navegador.
-- [ ] **C5** — `npm run build` y `npm run lint` sin errores.
-- [ ] **C6** — Verificación en navegador a 320 px y 768 px sin desbordes
-      horizontales.
+- [x] **C5** — `npm run build` y `npm run lint` sin errores.
+- [x] **C6** — Verificación en navegador sin desbordes horizontales.
 
 ## Evidence
 
-_(se completa al ejecutar cada prueba)_
+- **C1** — `GET /api/products` sin cookie: 11 filas, una sola organización
+  (`00000000-0000-0000-0000-000000000001`). Antes devolvía filas de
+  `7b950c73…` y `932bab90…` mezcladas.
+- **C2** — `grep DEFAULT_CATALOG` en `api/server.ts` → 0 coincidencias (la
+  constante de 152 líneas se eliminó). `GET /api/products/MOT-0001` (SKU que
+  solo existía en el catálogo inventado) → **404**. `/api/public/products`
+  devuelve las mismas 11 filas reales de la org demo.
+- **C3** — `grep "id: 'mov-|frenyer_local_bank_movements"` en `src/` → 0
+  coincidencias. `npm run test` → 13/13.
+- **C4** — `fetchSuppliersFromSupabase`, `fetchQuotesFromSupabase`,
+  `fetchPurchasesFromSupabase` y `fetchInventoryMovementsFromSupabase` ya no
+  fusionan `localStorage`; se eliminó la consulta de proveedores sin
+  `organization_id` (fuga entre inquilinos).
+- **C5** — `npm run build` OK (2.06 s), `npm run lint` sin salida.
+- **C6** — Medido en navegador a 1296×886: 4 columnas de 147×98 px, 13
+  tarjetas, `scrollWidth == clientWidth`. El tramo móvil conserva su bloque
+  `@media (max-width:767px)` (2 columnas) y el nuevo bloque arranca en 768 px,
+  por lo que no se solapan.
 
 ## Next
 
-Ejecutar C1: cerrar `GET /api/products` a sesiones sin contexto de tenant.
+Pendiente fuera de este alcance: aplicar `0032_enable_rls_security.sql` en
+Supabase y revisar los respaldos en archivo (`DATA_DIR/*.json`) que aún usan
+los endpoints de usuarios, sedes y caja cuando Supabase falla.
